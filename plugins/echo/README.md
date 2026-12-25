@@ -187,6 +187,7 @@ The plugin uses a provider-based architecture where each provider (sensevoice, q
 2. If not, installs it via `uvx voice-mode`
 3. Adds it to your Claude Code MCP servers (user scope)
 4. Configures environment variables for STT/TTS endpoints
+5. Replaces a configuration written by an earlier version of the plugin that voice-mode could not use
 
 **SenseVoice Provider (`providers/sensevoice/`):**
 1. Creates Python virtual environment
@@ -235,6 +236,9 @@ Both models download from public repositories without authentication:
 - Qwen3-TTS: Downloads from HuggingFace (public, no token needed)
 
 If downloads fail, check your internet connection and try again.
+
+### Voice mode tries Kokoro instead of Qwen3-TTS
+voice-mode reads `VOICEMODE_TTS_BASE_URLS` (plural) and tries Kokoro on port 8880 when it is not set. Versions of this plugin before January 2026 wrote the singular name, which voice-mode ignores. Run `/echo:up` again: it replaces a configuration that an earlier version wrote, and tells you what to change in one it did not write. Then restart Claude Code.
 
 ### GPU not detected
 Services will automatically fall back to CPU. For GPU support:

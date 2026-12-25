@@ -103,14 +103,7 @@ echo "🔧 Configuring voice-mode MCP..."
 # Track if MCP configuration status
 MCP_NEEDS_RESTART=false
 
-# Check if voice-mode is already configured
-if claude mcp get voice-mode &>/dev/null; then
-    echo "✓ voice-mode MCP already configured"
-    # Even if configured, it might not be loaded if Claude Code hasn't been restarted
-    # We'll check this below by trying to detect if the session has access to voice tools
-else
-    # Add voice-mode MCP server with environment variables
-    mcp_config=$(cat <<'EOF'
+MCP_CONFIG=$(cat <<'EOF'
 {
   "type": "stdio",
   "command": "uvx",
@@ -123,12 +116,44 @@ else
 EOF
 )
 
-    if claude mcp add-json voice-mode "$mcp_config" --scope user; then
+# Add voice-mode MCP server with environment variables
+add_voice_mode() {
+    if claude mcp add-json voice-mode "$MCP_CONFIG" --scope user; then
         echo "✓ voice-mode MCP configured"
         MCP_NEEDS_RESTART=true
     else
         echo "⚠️  Failed to configure voice-mode MCP (you may need to configure manually)"
     fi
+}
+
+# Check if voice-mode is already configured
+if mcp_current=$(claude mcp get voice-mode 2>/dev/null); then
+    # The names of the variables in the existing configuration
+    mcp_env=$(echo "$mcp_current" | sed -n '/^ *Environment:/,/^ *$/p' | sed -n 's/^ *\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort | tr '\n' ' ')
+
+    if echo "$mcp_current" | grep -q 'VOICEMODE_TTS_BASE_URLS=.*127\.0\.0\.1:8004'; then
+        echo "✓ voice-mode MCP already configured"
+        # Even if configured, it might not be loaded if Claude Code hasn't been restarted
+        # We'll check this below by trying to detect if the session has access to voice tools
+    elif [ "$mcp_env" = "VOICEMODE_STT_BASE_URL VOICEMODE_TTS_BASE_URL " ] && echo "$mcp_current" | grep -q 'Scope: User'; then
+        # Exactly what earlier versions of this script wrote. voice-mode does not
+        # read the singular names, so it ignores our servers and tries Kokoro.
+        echo "🔁 Replacing the voice-mode configuration of an earlier version (it did not reach the TTS server)..."
+        if claude mcp remove voice-mode --scope user; then
+            add_voice_mode
+        else
+            echo "⚠️  Could not remove the old voice-mode configuration"
+        fi
+    else
+        # Not written by this plugin: leave it alone, but say what will happen.
+        echo "⚠️  voice-mode MCP is configured, but not for the TTS server started here."
+        echo "   Unless VOICEMODE_TTS_BASE_URLS is set elsewhere, voice-mode tries Kokoro (port 8880) first."
+        echo "   To use $TTS_PROVIDER, set this in its environment and restart Claude Code:"
+        echo "     VOICEMODE_TTS_BASE_URLS=http://127.0.0.1:8004/v1"
+        echo "   Or let this script configure it: claude mcp remove voice-mode, then /echo:up"
+    fi
+else
+    add_voice_mode
 fi
 
 echo ""
