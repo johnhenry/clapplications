@@ -187,6 +187,7 @@ The plugin uses a provider-based architecture where each provider (sensevoice, q
 2. If not, installs it via `uvx voice-mode==9.3.0`
 3. Adds it to your Claude Code MCP servers (user scope)
 4. Configures environment variables for STT/TTS endpoints
+5. Replaces a configuration that an earlier version of the plugin wrote and voice-mode could not use, if you have not changed it
 
 **SenseVoice Provider (`providers/sensevoice/`):**
 1. Creates Python virtual environment
@@ -235,6 +236,9 @@ Both models download from public repositories without authentication:
 - Qwen3-TTS: Downloads from HuggingFace (public, no token needed)
 
 If downloads fail, check your internet connection and try again.
+
+### Voice mode tries Kokoro instead of Qwen3-TTS
+voice-mode reads `VOICEMODE_TTS_BASE_URLS` (plural) and tries Kokoro on port 8880 when it is not set. Versions of this plugin before January 2026 wrote the singular name, which voice-mode ignores. Run `/echo:up` again: if your configuration is still exactly what the earlier version wrote, it is replaced (the old one is printed, and put back if the new one cannot be added). If you changed anything in it, it is left alone and `/echo:up` tells you what to change. Then restart Claude Code.
 
 ### GPU not detected
 Services will automatically fall back to CPU. For GPU support:
@@ -320,7 +324,7 @@ This plugin uses the official Voice Mode MCP server:
 
 **Voice Mode MCP** (`uvx voice-mode==9.3.0`) - Conversation handling with STT/TTS integration
 
-The version is fixed, so a new voice-mode release can't break the plugin. It is set in `mcp.json` and `scripts/up.sh`; change both to update it. A voice-mode configuration you already have is not changed.
+The version is fixed, so a new voice-mode release can't break the plugin. It is set in `mcp.json` and `scripts/up.sh`; change both to update it. A voice-mode configuration you already have is not changed, with [one exception](#voice-mode-tries-kokoro-instead-of-qwen3-tts).
 
 All service management is handled through bash scripts within the plugin directory.
 
