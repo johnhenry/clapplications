@@ -13,14 +13,25 @@ TTS_PROVIDER=$(get_provider "tts")
 
 for arg in "$@"; do
     case "$arg" in
-        stt=*)
-            STT_PROVIDER="${arg#*=}"
-            set_provider "stt" "$STT_PROVIDER"
-            ;;
-        tts=*)
-            TTS_PROVIDER="${arg#*=}"
-            set_provider "tts" "$TTS_PROVIDER"
-            ;;
+        stt=*) STT_PROVIDER="${arg#*=}" ;;
+        tts=*) TTS_PROVIDER="${arg#*=}" ;;
+    esac
+done
+
+# Check both names before saving or running anything
+if ! is_known_provider "stt" "$STT_PROVIDER"; then
+    echo "❌ Unknown STT provider: $STT_PROVIDER (available: $(default_provider stt))"
+    exit 1
+fi
+if ! is_known_provider "tts" "$TTS_PROVIDER"; then
+    echo "❌ Unknown TTS provider: $TTS_PROVIDER (available: $(default_provider tts))"
+    exit 1
+fi
+
+for arg in "$@"; do
+    case "$arg" in
+        stt=*) set_provider "stt" "$STT_PROVIDER" ;;
+        tts=*) set_provider "tts" "$TTS_PROVIDER" ;;
     esac
 done
 

@@ -22,8 +22,37 @@ EOF
     fi
 }
 
-# Get current provider for a type (stt or tts)
+# Providers this plugin ships. A provider name becomes a path under providers/,
+# so only these names are accepted, from the command line and from state.json.
+default_provider() {
+    case "$1" in
+        stt) echo "sensevoice" ;;
+        tts) echo "qwen3-tts" ;;
+    esac
+}
+
+# Is $2 a known provider for type $1 (stt or tts)?
+is_known_provider() {
+    case "$1:$2" in
+        stt:sensevoice|tts:qwen3-tts) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Get current provider for a type (stt or tts). A name in state.json that is
+# not a known provider is ignored, with a warning, in favor of the default.
 get_provider() {
+    local type="$1"
+    local provider
+    provider="$(read_provider "$type")"
+    if [ -n "$provider" ] && ! is_known_provider "$type" "$provider"; then
+        echo "⚠️  Ignoring unknown $type provider in state.json" >&2
+        provider="$(default_provider "$type")"
+    fi
+    echo "$provider"
+}
+
+read_provider() {
     local type="$1"
     init_state
     python3 -c "
@@ -42,6 +71,10 @@ except (json.JSONDecodeError, KeyError, FileNotFoundError):
 set_provider() {
     local type="$1"
     local provider="$2"
+    if ! is_known_provider "$type" "$provider"; then
+        echo "❌ Unknown $type provider: $provider" >&2
+        return 1
+    fi
     init_state
 
     # Use atomic write with temp file to avoid corruption

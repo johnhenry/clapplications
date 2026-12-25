@@ -211,7 +211,7 @@ Each provider is completely independent with:
 - `health.sh` - Check if running
 - `clean.sh` - Remove components
 
-This makes it easy to add new providers or switch between them!
+This makes it easy to add new providers or switch between them! Only the provider names listed in `is_known_provider` in `scripts/state.sh` are accepted, so add a new provider there too.
 
 ## Troubleshooting
 
