@@ -134,34 +134,61 @@ add_voice_mode() {
         MCP_NEEDS_RESTART=true
     else
         echo "⚠️  Failed to configure voice-mode MCP (you may need to configure manually)"
+        return 1
+    fi
+}
+
+# The only entry that earlier versions of this script wrote and that does not
+# work: voice-mode does not read the singular names, so it ignores our servers
+# and tries Kokoro.
+OLD_MCP_CONFIG='{"type":"stdio","command":"uvx","args":["voice-mode"],"env":{"VOICEMODE_STT_BASE_URL":"http://127.0.0.1:2022/v1","VOICEMODE_TTS_BASE_URL":"http://127.0.0.1:8004/v1"}}'
+
+# Is the user's entry that one, with nothing added or changed? Reads the
+# configuration file, because `claude mcp get` does not show every setting.
+# When in doubt (no file, not readable), the answer is no.
+is_old_config() {
+    python3 - "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" "$OLD_MCP_CONFIG" 2>/dev/null <<'EOF'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    entry = json.load(f)["mcpServers"]["voice-mode"]
+sys.exit(entry != json.loads(sys.argv[2]))
+EOF
+}
+
+# Never leave the user without an entry: print it first, put it back on failure.
+replace_old_config() {
+    echo "🔁 Replacing the voice-mode configuration of an earlier version (it did not reach the TTS server)."
+    echo "   The old one was: $OLD_MCP_CONFIG"
+    if ! claude mcp remove voice-mode --scope user; then
+        echo "⚠️  Could not remove the old voice-mode configuration"
+    elif ! add_voice_mode; then
+        if claude mcp add-json voice-mode "$OLD_MCP_CONFIG" --scope user; then
+            echo "   The old configuration was put back. Run /echo:up again to retry."
+        else
+            echo "⚠️  The old configuration could not be put back either. To do it yourself:"
+            echo "     claude mcp add-json voice-mode '$OLD_MCP_CONFIG' --scope user"
+        fi
     fi
 }
 
 # Check if voice-mode is already configured
 if mcp_current=$(claude mcp get voice-mode 2>/dev/null); then
-    # The names of the variables in the existing configuration
-    mcp_env=$(echo "$mcp_current" | sed -n '/^ *Environment:/,/^ *$/p' | sed -n 's/^ *\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort | tr '\n' ' ')
-
     if echo "$mcp_current" | grep -q 'VOICEMODE_TTS_BASE_URLS=.*127\.0\.0\.1:8004'; then
         echo "✓ voice-mode MCP already configured"
         # Even if configured, it might not be loaded if Claude Code hasn't been restarted
         # We'll check this below by trying to detect if the session has access to voice tools
-    elif [ "$mcp_env" = "VOICEMODE_STT_BASE_URL VOICEMODE_TTS_BASE_URL " ] && echo "$mcp_current" | grep -q 'Scope: User'; then
-        # Exactly what earlier versions of this script wrote. voice-mode does not
-        # read the singular names, so it ignores our servers and tries Kokoro.
-        echo "🔁 Replacing the voice-mode configuration of an earlier version (it did not reach the TTS server)..."
-        if claude mcp remove voice-mode --scope user; then
-            add_voice_mode
-        else
-            echo "⚠️  Could not remove the old voice-mode configuration"
-        fi
+    elif echo "$mcp_current" | grep -q 'Scope: User' && is_old_config; then
+        replace_old_config
     else
-        # Not written by this plugin: leave it alone, but say what will happen.
+        # Not written by this plugin, or changed since: leave it alone, but say what will happen.
         echo "⚠️  voice-mode MCP is configured, but not for the TTS server started here."
         echo "   Unless VOICEMODE_TTS_BASE_URLS is set elsewhere, voice-mode tries Kokoro (port 8880) first."
         echo "   To use $TTS_PROVIDER, set this in its environment and restart Claude Code:"
         echo "     VOICEMODE_TTS_BASE_URLS=http://127.0.0.1:8004/v1"
-        echo "   Or let this script configure it: claude mcp remove voice-mode, then /echo:up"
+        if echo "$mcp_current" | grep -q 'VOICEMODE_[ST]T[ST]_BASE_URL='; then
+            echo "   voice-mode does not read VOICEMODE_STT_BASE_URL and VOICEMODE_TTS_BASE_URL: add an S to the names."
+        fi
+        echo "   Or start over, without your own settings: claude mcp remove voice-mode, then /echo:up"
     fi
 else
     add_voice_mode
