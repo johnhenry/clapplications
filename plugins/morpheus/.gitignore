@@ -1,0 +1,7 @@
+# Logs and temporary files (state is kept in ~/.claude, not here)
+*.log
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
