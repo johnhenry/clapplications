@@ -184,7 +184,7 @@ The plugin uses a provider-based architecture where each provider (sensevoice, q
 
 **Automatic MCP Configuration:**
 1. Checks if voice-mode MCP is already configured
-2. If not, installs it via `uvx voice-mode`
+2. If not, installs it via `uvx voice-mode==9.3.0`
 3. Adds it to your Claude Code MCP servers (user scope)
 4. Configures environment variables for STT/TTS endpoints
 
@@ -211,7 +211,7 @@ Each provider is completely independent with:
 - `health.sh` - Check if running
 - `clean.sh` - Remove components
 
-This makes it easy to add new providers or switch between them!
+This makes it easy to add new providers or switch between them! Only the provider names listed in `is_known_provider` in `scripts/state.sh` are accepted, so add a new provider there too.
 
 ## Troubleshooting
 
@@ -318,7 +318,9 @@ cd echo/providers/sensevoice
 
 This plugin uses the official Voice Mode MCP server:
 
-**Voice Mode MCP** (`uvx voice-mode`) - Conversation handling with STT/TTS integration
+**Voice Mode MCP** (`uvx voice-mode==9.3.0`) - Conversation handling with STT/TTS integration
+
+The version is fixed, so a new voice-mode release can't break the plugin. It is set in `mcp.json` and `scripts/up.sh`; change both to update it. A voice-mode configuration you already have is not changed.
 
 All service management is handled through bash scripts within the plugin directory.
 
