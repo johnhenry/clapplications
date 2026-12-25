@@ -47,6 +47,25 @@ def save(state):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, indent=2))
 
+def warn(message):
+    print(f"sleep_tracker: {message}", file=sys.stderr)
+
+def read_stdin():
+    """The JSON object a hook or skill piped in, or {} with a warning if it is
+    unreadable. Input is optional, so a bad one must not stop the command."""
+    if sys.stdin.isatty(): return {}
+    try:
+        text = sys.stdin.read()
+        if not text.strip(): return {}
+        data = json.loads(text)
+    except (OSError, ValueError) as e:  # ValueError: bad JSON or bad UTF-8
+        warn(f"ignoring unreadable input: {e}")
+        return {}
+    if not isinstance(data, dict):
+        warn(f"ignoring input: expected a JSON object, got {type(data).__name__}")
+        return {}
+    return data
+
 def pressure(t, tau):
     return P_MAX * (1 - math.exp(-t / tau)) if t > 0 else 0.0
 
@@ -211,12 +230,7 @@ def cmd_record():
     if not state: state = (cmd_init(), load())[1]
     state["global"]["total_conversations"] += 1
     # Read relevance from stdin if provided by prompt hook
-    relevance = {}
-    if not sys.stdin.isatty():
-        try:
-            data = json.load(sys.stdin)
-            relevance = data.get("relevance", {})
-        except: pass
+    relevance = read_stdin().get("relevance", {})
     for path, entry in state["skills"].items():
         r = relevance.get(entry["name"], 0.02)  # Default ambient (low for unused skills)
         entry["conversations_since_sleep"] += r
@@ -226,17 +240,19 @@ def cmd_record():
 def cmd_record_dream():
     state = load()
     if not state: return
-    if not sys.stdin.isatty():
+    data = read_stdin()
+    e = state["skills"].get(data.get("skill_path", ""))
+    if e:
         try:
-            data = json.load(sys.stdin)
-            skill = data.get("skill_path", "")
-            if skill in state["skills"]:
-                e = state["skills"][skill]
-                e["total_dreams"] = e.get("total_dreams", 0) + data.get("dreams", 0)
-                e["total_patches_proposed"] += data.get("patches_proposed", 0)
-                if e["total_dreams"] > 0:
-                    e["insight_rate"] = e["total_patches_proposed"] / e["total_dreams"]
-        except: pass
+            dreams = e.get("total_dreams", 0) + data.get("dreams", 0)
+            proposed = e["total_patches_proposed"] + data.get("patches_proposed", 0)
+            insight = proposed / dreams if dreams > 0 else None
+        except (KeyError, TypeError) as err:
+            warn(f"dream not recorded: {type(err).__name__}: {err}")
+        else:
+            e["total_dreams"], e["total_patches_proposed"] = dreams, proposed
+            if insight is not None:
+                e["insight_rate"] = insight
     save(state)
 
 def cmd_check():
