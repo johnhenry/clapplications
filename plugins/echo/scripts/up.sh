@@ -125,7 +125,7 @@ else
 {
   "type": "stdio",
   "command": "uvx",
-  "args": ["voice-mode"],
+  "args": ["voice-mode==9.3.0"],
   "env": {
     "VOICEMODE_STT_BASE_URLS": "http://127.0.0.1:2022/v1",
     "VOICEMODE_TTS_BASE_URLS": "http://127.0.0.1:8004/v1"
