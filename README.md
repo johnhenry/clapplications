@@ -12,6 +12,7 @@ Voice mode for Claude Code with SenseVoice STT and Qwen3-TTS.
 - `/echo:up` - Start voice services
 - `/echo:down` - Stop voice services
 - `/echo:status` - Check service status
+- `/echo:check` - Check that the setup is complete
 - `/echo:clean` - Clean up voice service data
 
 **MCP Configurations:**
@@ -76,22 +77,24 @@ clapplications/
     ├── echo/
     │   ├── .claude-plugin/
     │   │   └── plugin.json     # Plugin manifest
-    │   ├── commands/           # Plugin commands
+    │   ├── skills/             # Plugin skills (/echo:up and others)
     │   ├── scripts/            # Plugin scripts
+    │   ├── tests/              # Script tests
     │   └── mcp.json           # MCP configuration
     └── morpheus/
         ├── .claude-plugin/
         │   └── plugin.json     # Plugin manifest
         ├── skills/             # Sleep cycle skills
         ├── hooks/              # Hook definitions
-        └── scripts/            # State tracker
+        ├── scripts/            # State tracker
+        └── tests/              # State tracker tests
 ```
 
 ### Adding New Plugins
 
 1. Create a new directory under `plugins/`
 2. Add `.claude-plugin/plugin.json` with plugin metadata
-3. Add your plugin commands in the `commands/` directory
+3. Add each command as a skill in `skills/<name>/SKILL.md`; users run it as `/<plugin>:<name>`
 4. Update `.claude-plugin/marketplace.json` to include your plugin
 5. Test with `/plugin validate .`
 
@@ -101,6 +104,13 @@ Before committing changes, validate the marketplace:
 
 ```bash
 /plugin validate .
+```
+
+Run the tests. They use temporary copies and start no services:
+
+```bash
+for t in plugins/echo/tests/test_*.sh; do bash "$t" || echo "FAILED: $t"; done
+python3 plugins/morpheus/tests/test_sleep_tracker.py
 ```
 
 ## Distribution
