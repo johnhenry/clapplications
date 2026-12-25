@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the tests: a temporary copy of the plugin with stub providers and a
 # fake `claude`, so no test starts a server or touches the real configuration.
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
